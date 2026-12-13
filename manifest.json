@@ -1,0 +1,17 @@
+{
+  "name": "Мультифункциональный рандомайзер",
+  "short_name": "Рандомайзер",
+  "description": "Случайные числа и списки: кручение, повторы, история, настройки фона и шрифта",
+  "lang": "ru",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#1a1a4e",
+  "theme_color": "#1a1a4e",
+  "icons": [
+    { "src": "./icons/icon-192.png",  "sizes": "192x192", "type": "image/png" },
+    { "src": "./icons/icon-512.png",  "sizes": "512x512", "type": "image/png" },
+    { "src": "./icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

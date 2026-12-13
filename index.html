@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Мультифункциональный рандомайзер</title>
+
+<!-- ============ PWA: установка на Android и iPhone ============ -->
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#1a1a4e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Рандомайзер">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon-180.png">
+<link rel="apple-touch-startup-image" href="./splash/splash-828x1792.png"
+      media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2)">
+<link rel="apple-touch-startup-image" href="./splash/splash-1170x2532.png"
+      media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3)">
+<link rel="apple-touch-startup-image" href="./splash/splash-1284x2778.png"
+      media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3)">
+
+<style>
+/* ============ БАЗА ============ */
+:root{
+  --panel: rgba(20,22,35,.72);
+  --panel2: rgba(30,32,48,.85);
+  --accent: #ffd54f;
+  --accent2:#7c4dff;
+  --radius: 16px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:'Segoe UI', Arial, sans-serif;
+  color:#fff;
+  background: linear-gradient(135deg,#1a1a4e,#4a148c 50%,#b71c1c);
+  background-size: cover;
+  min-height:100vh;
+  overflow-x:hidden;
+  transition:background .6s ease;
+}
+#bgLayer{
+  position:fixed; inset:0; z-index:-1;
+  background-size:cover; background-position:center;
+  transition:opacity .5s;
+}
+.wrap{max-width:1100px;margin:0 auto;padding:16px}
+
+/* ============ ШАПКА ============ */
+header{
+  display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+  padding:12px 16px; margin-bottom:14px;
+  background:var(--panel); backdrop-filter:blur(8px);
+  border-radius:var(--radius);
+}
+header h1{font-size:1.25rem; flex:1; min-width:180px}
+.iconbtn{
+  background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.25);
+  color:#fff; border-radius:10px; padding:8px 14px; cursor:pointer;
+  font-size:.95rem; transition:all .2s;
+}
+.iconbtn:hover{background:rgba(255,255,255,.28); transform:translateY(-1px)}
+
+/* ============ ВКЛАДКИ ============ */
+.tabs{display:flex; gap:8px; margin-bottom:14px}
+.tab{
+  flex:1; padding:12px; text-align:center; cursor:pointer;
+  background:var(--panel); border-radius:12px 12px 0 0;
+  font-weight:600; opacity:.6; transition:all .25s; border:none; color:#fff;
+}
+.tab.active{opacity:1; background:var(--panel2); box-shadow:0 0 20px rgba(255,213,79,.25)}
+.page{display:none; background:var(--panel2); backdrop-filter:blur(10px); border-radius:0 var(--radius) var(--radius) var(--radius); padding:20px}
+.page.active{display:block; animation:fadeIn .4s}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* ============ ДИСПЛЕЙ РЕЗУЛЬТАТА ============ */
+.display{
+  min-height:170px; display:flex; align-items:center; justify-content:center;
+  text-align:center; font-size:clamp(2.5rem,9vw,6.5rem); font-weight:800;
+  padding:20px; margin:10px 0 16px;
+  border-radius:var(--radius);
+  background:rgba(0,0,0,.35); border:2px solid rgba(255,255,255,.15);
+  text-shadow:3px 3px 6px rgba(0,0,0,.6);
+  word-break:break-word; overflow:hidden; position:relative;
+}
+.display.roll{animation:shake .12s infinite}
+@keyframes shake{0%{transform:translateX(-2px)}50%{transform:translateX(2px)}100%{transform:translateX(-2px)}}
+.big-pop{animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{0%{transform:scale(.4);opacity:0}100%{transform:scale(1);opacity:1}}
+.glitter{position:absolute; border-radius:50%; pointer-events:none; animation:gfall 1.2s linear forwards}
+@keyframes gfall{to{transform:translateY(160px) rotate(360deg); opacity:0}}
+
+/* ============ КНОПКИ ============ */
+.btnrow{display:flex; gap:10px; flex-wrap:wrap; justify-content:center}
+.btn{
+  padding:14px 32px; font-size:1.1rem; font-weight:700; color:#222;
+  background:linear-gradient(135deg,var(--accent),#ffb300);
+  border:none; border-radius:12px; cursor:pointer; transition:all .2s;
+  box-shadow:0 4px 14px rgba(255,179,0,.4);
+}
+.btn:hover{transform:translateY(-2px); box-shadow:0 6px 20px rgba(255,179,0,.6)}
+.btn:active{transform:scale(.96)}
+.btn.stop{background:linear-gradient(135deg,#ff5252,#d32f2f); color:#fff; box-shadow:0 4px 14px rgba(211,47,47,.5)}
+.btn.alt{background:linear-gradient(135deg,#7986cb,#5c6bc0); color:#fff; box-shadow:0 4px 14px rgba(92,107,192,.5)}
+
+/* ============ ФОРМЫ ============ */
+label{display:block; margin:10px 0 4px; font-size:.9rem; opacity:.9}
+input[type=number], input[type=text], textarea, select{
+  width:100%; padding:10px; border-radius:10px; border:1px solid rgba(255,255,255,.3);
+  background:rgba(0,0,0,.35); color:#fff; font-size:1rem;
+}
+input:focus,textarea:focus,select:focus{outline:2px solid var(--accent)}
+textarea{resize:vertical; min-height:150px}
+.range{width:100%}
+.switch{
+  position:relative; width:56px; height:30px; border-radius:20px;
+  background:rgba(255,255,255,.2); cursor:pointer; transition:background .3s; flex-shrink:0;
+}
+.switch::after{
+  content:''; position:absolute; top:3px; left:3px; width:24px; height:24px;
+  border-radius:50%; background:#fff; transition:left .25s;
+}
+.switch.on{background:#4caf50}
+.switch.on::after{left:29px}
+.inline{display:flex; align-items:center; gap:12px; margin:10px 0}
+.grid2{display:grid; grid-template-columns:1fr 1fr; gap:14px}
+@media(max-width:640px){.grid2{grid-template-columns:1fr}}
+
+/* ============ СЧЁТЧИКИ / ИСТОРИЯ ============ */
+.counter{
+  display:flex; gap:10px; justify-content:center; margin:10px 0;
+}
+.counter div{
+  background:rgba(0,0,0,.35); padding:8px 18px; border-radius:10px; text-align:center;
+}
+.counter b{font-size:1.3rem; color:var(--accent)}
+.history{
+  max-height:180px; overflow-y:auto; margin-top:10px;
+  background:rgba(0,0,0,.3); border-radius:10px; padding:10px;
+}
+.history .item{
+  padding:6px 10px; border-bottom:1px dashed rgba(255,255,255,.15);
+  display:flex; justify-content:space-between; gap:8px;
+}
+.history .item span:first-child{color:var(--accent)}
+
+/* ============ ШАПКИ ИСТОРИИ ============ */
+.histhead{display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-size:.95rem}
+.histhead .iconbtn{padding:4px 12px;font-size:.85rem}
+.history .item small{opacity:.6;font-size:.75rem;margin-left:6px}
+
+/* ============ НАСТРОЙКИ ============ */
+.settings{
+  margin-top:16px; background:rgba(0,0,0,.3); border-radius:var(--radius); padding:16px;
+}
+.settings summary{
+  cursor:pointer; font-weight:700; font-size:1.05rem; padding:4px 0;
+}
+.chips{display:flex; gap:8px; flex-wrap:wrap; margin:8px 0}
+.chip{
+  padding:8px 16px; border-radius:20px; cursor:pointer;
+  background:linear-gradient(135deg,#42a5f5,#1565c0); border:none; color:#fff; font-weight:600;
+  transition:transform .15s;
+}
+.chip:hover{transform:scale(1.06)}
+.chip.active{box-shadow:0 0 0 3px var(--accent)}
+.colorrow{display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+.colorrow input[type=color]{width:44px; height:36px; border:none; border-radius:8px; cursor:pointer; background:none}
+
+/* ============ ШТОРКА (секретный режим) ============ */
+#curtain{
+  position:fixed; inset:0; z-index:50;
+  background:linear-gradient(180deg,#111 0%,#1e1e3f 100%);
+  display:none; align-items:center; justify-content:center; flex-direction:column;
+  cursor:pointer;
+}
+#curtain.show{display:flex}
+#curtain p{font-size:1.3rem; opacity:.8; animation:pulse 1.6s infinite}
+@keyframes pulse{50%{opacity:.4}}
+
+/* ============ ТОСТ ============ */
+#toast{
+  position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(80px);
+  background:var(--panel2); padding:12px 24px; border-radius:12px;
+  border:1px solid rgba(255,255,255,.3); z-index:60; transition:transform .35s; opacity:.95;
+}
+#toast.show{transform:translateX(-50%) translateY(0)}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div id="bgLayer"></div>
+<div id="curtain"><p>🔒 Нажмите, чтобы открыть результат</p></div>
+<div id="toast"></div>
+
+<div class="wrap">
+  <header>
+    <h1>🎲 Мультифункциональный рандомайзер</h1>
+    <button class="iconbtn" id="btnFullscreen" title="Полноэкранный режим">⛶ Полный экран</button>
+    <button class="iconbtn" id="btnSound" title="Звук вкл/выкл">🔊 Звук: вкл</button>
+    <button class="iconbtn" id="btnSecret" title="Секретный участник">🤫 Секрет</button>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" data-page="pageNum">🔢 Числа</button>
+    <button class="tab" data-page="pageList">📝 Список</button>
+    <button class="tab" data-page="pageSets">🎨 Настройки</button>
+  </div>
+
+  <!-- ===== ЧИСЛА ===== -->
+  <div class="page active" id="pageNum">
+    <div class="grid2">
+      <div>
+        <label>От</label>
+        <input type="number" id="numFrom" value="1">
+      </div>
+      <div>
+        <label>До</label>
+        <input type="number" id="numTo" value="100">
+      </div>
+    </div>
+    <div class="inline">
+      <div class="switch on" id="swNumRepeat" role="switch" aria-checked="true" tabindex="0"></div>
+      <span>С повтором (выкл. — без повтора)</span>
+    </div>
+    <div class="counter" id="numCounterBox" style="display:none">
+      <div>Осталось: <b id="cntNumLeft">0</b></div>
+      <div>Выпало: <b id="cntNumDone">0</b></div>
+    </div>
+    <div class="display" id="dispNum">?</div>
+    <div class="btnrow">
+      <button class="btn" id="btnNumRoll">🎡 Крутить</button>
+      <button class="btn stop hidden" id="btnNumStop">⏹ Стоп</button>
+      <button class="btn alt hidden" id="btnNumReset">🔄 Начать заново</button>
+    </div>
+    <div class="histhead"><b>История чисел</b><button class="iconbtn" id="btnNumHistClear">🗑 Очистить</button></div>
+    <div class="history" id="histNum"><div class="item"><span>История чисел пуста</span></div></div>
+  </div>
+
+  <!-- ===== СПИСОК ===== -->
+  <div class="page" id="pageList">
+    <label>Впишите варианты — каждый с новой строки:</label>
+    <textarea id="listInput" placeholder="Иван
+Мария
+Приз №1
+Приз №2"></textarea>
+
+    <div class="inline">
+      <div class="switch on" id="swRepeat" role="switch" aria-checked="true" tabindex="0"></div>
+      <span>С повтором (выкл. — без повтора)</span>
+    </div>
+
+    <div class="counter" id="counterBox" style="display:none">
+      <div>Осталось: <b id="cntLeft">0</b></div>
+      <div>Выпало: <b id="cntDone">0</b></div>
+    </div>
+
+    <div class="display" id="dispList">?</div>
+    <div class="btnrow">
+      <button class="btn" id="btnListRoll">🎡 Крутить</button>
+      <button class="btn stop hidden" id="btnListStop">⏹ Стоп</button>
+      <button class="btn alt hidden" id="btnListReset">🔄 Начать заново</button>
+    </div>
+    <div class="histhead"><b>История выпадений</b><button class="iconbtn" id="btnListHistClear">🗑 Очистить</button></div>
+    <div class="history" id="histList"><div class="item"><span>История выпадений пуста</span></div></div>
+  </div>
+
+  <!-- ===== НАСТРОЙКИ ===== -->
+  <div class="page" id="pageSets">
+    <h3 style="margin-bottom:8px">🖼 Фон</h3>
+    <div class="chips" id="gradChips"></div>
+    <div class="colorrow">
+      <input type="color" id="bgColor" value="#1a1a4e" title="Сплошной цвет фона">
+      <span>Сплошной цвет</span>
+    </div>
+    <div class="inline">
+      <input type="file" id="bgFile" accept="image/*" style="color:#fff">
+      <button class="iconbtn" id="bgFileClear">✕ Убрать картинку</button>
+    </div>
+    <div class="inline">
+      <div class="switch" id="swRandomBg"></div>
+      <span>🎲 Случайный градиент при каждом кручении</span>
+    </div>
+
+    <h3 style="margin:16px 0 8px">🔤 Текст результата</h3>
+    <label>Шрифт:</label>
+    <select id="fontSel">
+      <option value="'Segoe UI', Arial, sans-serif">Segoe UI (обычный)</option>
+      <option value="Arial Black, Arial, sans-serif">Arial Black (жирный)</option>
+      <option value="Impact, fantasy">Impact (плакатный)</option>
+      <option value="'Comic Sans MS', cursive">Comic Sans MS</option>
+      <option value="Georgia, serif">Georgia (с засечками)</option>
+      <option value="'Courier New', monospace">Courier New (печатная машинка)</option>
+      <option value="'Times New Roman', serif">Times New Roman</option>
+      <option value="Verdana, sans-serif">Verdana</option>
+      <option value="'Trebuchet MS', sans-serif">Trebuchet MS (округлый)</option>
+    </select>
+    <label>Размер шрифта: <b id="fontSizeVal">72</b> px</label>
+    <input type="range" class="range" id="fontSize" min="24" max="200" value="72">
+    <div class="colorrow">
+      <input type="color" id="txtColor" value="#ffd54f">
+      <span>Цвет текста</span>
+      <input type="color" id="txtShadow" value="#000000">
+      <span>Цвет тени/обводки</span>
+    </div>
+    <button class="iconbtn" id="btnResetAll" style="margin-top:14px">♻️ Сбросить все настройки</button>
+  </div>
+</div>
+
+<script>
+/* =====================================================
+   МУЛЬТИФУНКЦИОНАЛЬНЫЙ РАНДОМАЙЗЕР
+   Секции: настройки · числа · список · звук · фон · прочее
+   ===================================================== */
+
+/* ---------- СОХРАНЕНИЕ НАСТРОЕК (localStorage) ---------- */
+const LS_KEY = 'randomizerSettings_v1';
+let S = { font:0, fontSize:72, txtColor:'#ffd54f', txtShadow:'#000000', sound:true, randomBg:false, numRepeat:true, numUsed:[], listRepeat:true, used:[], listText:null };
+try{ Object.assign(S, JSON.parse(localStorage.getItem(LS_KEY)||'{}')); }catch(e){}
+function save(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); }catch(e){} }
+
+const FONT_STACKS = [...document.querySelectorAll('#fontSel option')].map(o=>o.value);
+
+/* ---------- УТИЛИТЫ ---------- */
+const $ = id => document.getElementById(id);
+function toast(msg){
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._tm); t._tm = setTimeout(()=>t.classList.remove('show'), 2200);
+}
+/* ГЕНЕРАТОР СЛУЧАЙНЫХ ЧИСЕЛ — ИСПРАВЛЕНО:
+   раньше при недоступном crypto (часть телефонов, WebView, старые браузеры)
+   функция падала с ошибкой — кручение замирало, а Стоп «умирал» вместе с ней.
+   Теперь есть надёжный запасной вариант через Math.random. */
+function randInt(min,max){ // включительно
+  min = Math.floor(min); max = Math.floor(max);
+  if(!isFinite(min) || !isFinite(max) || max < min){ min = max = 0; }
+  const n = Math.max(1, max - min + 1);
+  try{
+    const arr = new Uint32Array(1);
+    crypto.getRandomValues(arr);
+    return min + arr[0] % n;
+  }catch(e){
+    return min + Math.floor(Math.random() * n);
+  }
+}
+function glitter(container){
+  for(let i=0;i<14;i++){
+    const g = document.createElement('div');
+    g.className = 'glitter';
+    const size = 5+Math.random()*9;
+    g.style.cssText = `width:${size}px;height:${size}px;left:${Math.random()*100}%;top:${Math.random()*40}%;
+      background:${['#ffd54f','#ff7043','#4dd0e1','#ba68c8','#fff'][randInt(0,4)]};
+      animation-delay:${Math.random()*0.4}s`;
+    container.appendChild(g);
+    setTimeout(()=>g.remove(), 1800);
+  }
+}
+
+/* ---------- ВКЛАДКИ ---------- */
+document.querySelectorAll('.tab').forEach(t=>{
+  t.addEventListener('click', ()=>{
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));
+    t.classList.add('active');
+    $(t.dataset.page).classList.add('active');
+  });
+});
+
+/* ---------- ЗВУК (Web Audio, без файлов) ---------- */
+let audioCtx = null;
+function beep(freq, dur, type='sine', vol=0.15, when=0){
+  if(!S.sound) return;
+  try{
+    audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state === 'suspended') audioCtx.resume().catch(()=>{}); // ИСПРАВЛЕНО: звук на iPhone после жеста
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, audioCtx.currentTime + when);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + when + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(audioCtx.currentTime + when);
+    o.stop(audioCtx.currentTime + when + dur);
+  }catch(e){}
+}
+function soundTick(){ beep(1200+Math.random()*400, .04, 'square', .05); }
+function soundFanfare(){
+  [523,659,784,1047].forEach((f,i)=>beep(f,.35,'triangle',.2,i*.12));
+}
+function soundDrum(){ beep(90,.25,'sine',.4); beep(70,.3,'sine',.35,.08); }
+
+/* ---------- КНОПКИ ШАПКИ ---------- */
+$('btnFullscreen').addEventListener('click', ()=>{
+  if(!document.fullscreenElement) document.documentElement.requestFullscreen().catch(()=>toast('Браузер не разрешил полный экран'));
+  else document.exitFullscreen();
+});
+$('btnSound').addEventListener('click', e=>{
+  S.sound = !S.sound; save();
+  e.target.textContent = S.sound ? '🔊 Звук: вкл' : '🔇 Звук: выкл';
+});
+$('btnSecret').addEventListener('click', ()=>{
+  $('curtain').classList.add('show');
+});
+$('curtain').addEventListener('click', ()=> $('curtain').classList.remove('show'));
+
+/* =====================================================
+   1. РАНДОМ ЧИСЕЛ — прокрутка, повтор/без повтора, история
+   ===================================================== */
+let numTimer = null, numAutoTm = null, numRolling = false;
+let numCurFrom = 1, numCurTo = 100;                       // диапазон, зафиксированный на старте кручения
+let numUsed = Array.isArray(S.numUsed) ? S.numUsed : [];  // уже выпавшие числа (режим «без повтора»)
+let numFirstDone = numUsed.length > 0;                    // «первое» уже разыграно?
+
+function numLeftCount(){ // сколько чисел диапазона ещё не выпадало
+  const size = numCurTo - numCurFrom + 1;
+  if(size <= 100000){
+    const set = new Set(numUsed);
+    let c = 0;
+    for(let n = numCurFrom; n <= numCurTo; n++) if(!set.has(n)) c++;
+    return c;
+  }
+  return Math.max(0, size - numUsed.length); // огромный диапазон — считаем без перебора
+}
+function numPickRandom(){ // случайное ещё не выпадавшее число
+  const size = numCurTo - numCurFrom + 1;
+  if(size <= 100000){
+    const set = new Set(numUsed), pool = [];
+    for(let n = numCurFrom; n <= numCurTo; n++) if(!set.has(n)) pool.push(n);
+    return pool[randInt(0, pool.length-1)];
+  }
+  let v, guard = 0; // редкие числа добираем отбором
+  const set = new Set(numUsed);
+  do{ v = randInt(numCurFrom, numCurTo); guard++; }while(set.has(v) && guard < 1000);
+  return v;
+}
+function updateNumCounter(){
+  $('numCounterBox').style.display = (!S.numRepeat && numUsed.length) ? 'flex' : 'none';
+  $('cntNumLeft').textContent = numLeftCount();
+  $('cntNumDone').textContent = numUsed.length;
+  $('btnNumReset').classList.toggle('hidden', !( !S.numRepeat && numUsed.length > 0 ));
+}
+let numPoolFrom = 1, numPoolTo = 100; // диапазон, на котором собран пул «без повтора»
+function syncNumRange(){
+  if(!numRolling){
+    const f = parseInt($('numFrom').value,10), t = parseInt($('numTo').value,10);
+    const nf = !isNaN(f) ? f : numCurFrom, nt = !isNaN(t) ? t : numCurTo;
+    const changed = (nf !== numPoolFrom || nt !== numPoolTo);
+    numCurFrom = nf; numCurTo = nt;
+    if(changed && !S.numRepeat && numUsed.length){ // сменили диапазон — счётчик сбрасывается сам
+      numUsed = []; numFirstDone = false; S.numUsed = []; save();
+      $('btnNumReset').classList.add('hidden');
+      toast('Диапазон изменился — счётчик сброшен');
+    }
+    numPoolFrom = numCurFrom; numPoolTo = numCurTo;
+  }
+  updateNumCounter();
+}
+function fmtTime(){
+  const d = new Date(), p = x => String(x).padStart(2,'0');
+  return p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds());
+}
+function addHistory(boxId, text, opts){
+  const box = $(boxId);
+  if(box.dataset.clean !== '1'){ box.innerHTML = ''; box.dataset.clean = '1'; }
+  const div = document.createElement('div');
+  div.className = 'item';
+  const n = box.querySelectorAll('.item').length + 1;
+  const badge = (opts && opts.first) ? ' 🥇' : '';
+  const tm = (opts && opts.time) ? ' <small>' + opts.time + '</small>' : '';
+  div.innerHTML = '<span>#' + n + badge + tm + '</span><span>' + String(text).replace(/</g,'&lt;') + '</span>';
+  box.prepend(div);
+}
+
+/* ИСПРАВЛЕНО: numFinish обёрнут в try/finally —
+   финал (снятие анимации, возврат кнопок) выполняется ВСЕГДА,
+   даже если что-то внутри пошло не так. Кручение больше не зависает. */
+function numFinish(){
+  try{
+    let val;
+    if(!S.numRepeat){
+      if(numLeftCount() <= 0){
+        toast('Все числа диапазона разыграны! Нажмите «Начать заново»');
+        return;
+      }
+      val = numPickRandom();
+      numUsed.push(val); S.numUsed = numUsed; save();
+    } else {
+      val = randInt(numCurFrom, numCurTo);
+    }
+    $('dispNum').textContent = val;
+    $('dispNum').classList.remove('roll');
+    $('dispNum').classList.add('big-pop');
+    setTimeout(()=>$('dispNum').classList.remove('big-pop'), 550);
+    glitter($('dispNum'));
+    soundDrum(); soundFanfare();
+    addHistory('histNum', val, { time: fmtTime(), first: !numFirstDone });
+    numFirstDone = true;
+    updateNumCounter();
+  } finally {
+    endNumRoll();
+  }
+}
+function endNumRoll(){
+  clearInterval(numTimer);
+  clearTimeout(numAutoTm);
+  numRolling = false;
+  $('btnNumStop').classList.add('hidden');
+  $('btnNumRoll').classList.remove('hidden');
+}
+
+$('btnNumRoll').addEventListener('click', ()=>{
+  if(numRolling) return;
+  const from = parseInt($('numFrom').value,10), to = parseInt($('numTo').value,10);
+  if(isNaN(from)||isNaN(to)||from>to){ toast('Проверьте диапазон: «от» не больше «до»'); return; }
+  numCurFrom = from; numCurTo = to; // фиксируем диапазон на время кручения
+  if(!S.numRepeat && numLeftCount() <= 0){
+    $('btnNumReset').classList.remove('hidden');
+    toast('Все числа диапазона разыграны! Нажмите «Начать заново»');
+    return;
+  }
+  if(S.randomBg) applyRandomGradient();
+  numRolling = true;
+  $('btnNumStop').classList.remove('hidden');
+  $('btnNumRoll').classList.add('hidden');
+  $('dispNum').classList.add('roll');
+  const step = ()=>{ $('dispNum').textContent = randInt(numCurFrom, numCurTo); soundTick(); };
+  clearInterval(numTimer);
+  numTimer = setInterval(step, 70);
+  clearTimeout(numAutoTm); // автостоп через 1,6–3 секунды
+  numAutoTm = setTimeout(numFinish, 1600 + Math.random()*1400);
+});
+$('btnNumStop').addEventListener('click', ()=>{
+  numFinish(); // clearInterval и сброс автостопа теперь внутри endNumRoll — Стоп срабатывает всегда
+});
+$('swNumRepeat').addEventListener('click', function(){
+  S.numRepeat = !S.numRepeat; save();
+  this.classList.toggle('on', S.numRepeat);
+  this.setAttribute('aria-checked', S.numRepeat);
+  if(!S.numRepeat){ // числа вне текущего диапазона в пул не годятся
+    numUsed = numUsed.filter(v => v >= numCurFrom && v <= numCurTo);
+    S.numUsed = numUsed; save();
+    numPoolFrom = numCurFrom; numPoolTo = numCurTo;
+  }
+  updateNumCounter();
+  if(numRolling){ // смена режима во время кручения — мягко докручиваем
+    clearTimeout(numAutoTm); clearInterval(numTimer); numFinish();
+  }
+});
+$('swNumRepeat').addEventListener('keydown', e=>{
+  if(e.key === ' ' || e.key === 'Enter'){ e.preventDefault(); $('swNumRepeat').click(); }
+});
+$('btnNumReset').addEventListener('click', ()=>{
+  numUsed = []; numFirstDone = false; S.numUsed = []; save();
+  numPoolFrom = numCurFrom; numPoolTo = numCurTo;
+  $('btnNumReset').classList.add('hidden');
+  $('histNum').innerHTML = '<div class="item"><span>История чисел пуста</span></div>';
+  $('histNum').dataset.clean = '0';
+  $('dispNum').textContent = '?';
+  updateNumCounter();
+  toast('Диапазон восстановлен — можно крутить снова 🎉');
+});
+$('btnNumHistClear').addEventListener('click', ()=>{
+  numFirstDone = false;
+  $('histNum').innerHTML = '<div class="item"><span>История чисел пуста</span></div>';
+  $('histNum').dataset.clean = '0';
+});
+['numFrom','numTo'].forEach(id=>{
+  $(id).addEventListener('input', syncNumRange);
+  $(id).addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); $('btnNumRoll').click(); } });
+});
+
+/* =====================================================
+   2–3. РАНДОМ ПО СПИСКУ — лотерея, повтор/без повтора
+   ===================================================== */
+let listTimer = null, listAutoTm = null, listRolling = false;
+let used = Array.isArray(S.used) ? S.used : []; // выпавшие варианты (без повтора)
+let repeatMode = S.listRepeat !== false;
+
+$('swRepeat').addEventListener('click', function(){
+  repeatMode = !repeatMode; S.listRepeat = repeatMode; save();
+  this.classList.toggle('on', repeatMode);
+  this.setAttribute('aria-checked', repeatMode);
+  updateCounter();
+  if(!repeatMode && listRolling){ // смена режима во время кручения — мягко останавливаем
+    clearTimeout(listAutoTm); clearInterval(listTimer); listFinish();
+  }
+});
+$('swRepeat').addEventListener('keydown', e=>{ if(e.key===' '||e.key==='Enter'){ e.preventDefault(); $('swRepeat').click(); } });
+
+function getList(){
+  return $('listInput').value.split('\n').map(s=>s.trim()).filter(s=>s.length>0);
+}
+function updateCounter(){
+  const items = getList();
+  $('counterBox').style.display = (items.length && !repeatMode) ? 'flex' : 'none';
+  $('cntLeft').textContent = items.filter(x=>!used.includes(x)).length;
+  $('cntDone').textContent = used.length;
+  $('btnListReset').classList.toggle('hidden', !( !repeatMode && used.length > 0 ));
+}
+
+/* ИСПРАВЛЕНО: 1) переменная pick объявлена один раз — раньше в режиме
+   «без повтора» на экран выпадало «undefined»;
+   2) try/finally — Стоп и автостоп всегда доводят кручение до конца;
+   3) добавлен автостоп (раньше был только у чисел). */
+function listFinish(){
+  try{
+    const items = getList();
+    if(!items.length){
+      toast('Сначала впишите варианты в список!');
+      return;
+    }
+    let pick;
+    if(!repeatMode){
+      const pool = items.filter(x=>!used.includes(x));
+      if(!pool.length){ toast('Все варианты разыграны! Нажмите «Начать заново»'); return; }
+      pick = pool[randInt(0, pool.length-1)];
+      used.push(pick); S.used = used; save();
+    } else {
+      pick = items[randInt(0, items.length-1)];
+    }
+    $('dispList').textContent = pick;
+    $('dispList').classList.remove('roll');
+    $('dispList').classList.add('big-pop');
+    setTimeout(()=>$('dispList').classList.remove('big-pop'), 550);
+    glitter($('dispList'));
+    soundDrum(); soundFanfare();
+    addHistory('histList', pick, { time: fmtTime() });
+    updateCounter();
+    if(!repeatMode && used.length >= items.length){
+      $('btnListReset').classList.remove('hidden');
+    }
+  } finally {
+    endListRoll();
+  }
+}
+function endListRoll(){
+  clearInterval(listTimer);
+  clearTimeout(listAutoTm);
+  listRolling = false;
+  $('btnListStop').classList.add('hidden');
+  $('btnListRoll').classList.remove('hidden');
+}
+$('btnListRoll').addEventListener('click', ()=>{
+  if(listRolling) return;
+  const items = getList();
+  if(!items.length){ toast('Сначала впишите варианты в список!'); return; }
+  if(!repeatMode && items.filter(x=>!used.includes(x)).length===0){
+    $('btnListReset').classList.remove('hidden');
+    toast('Все варианты разыграны! Нажмите «Начать заново»'); return;
+  }
+  if(S.randomBg) applyRandomGradient();
+  listRolling = true;
+  $('btnListStop').classList.remove('hidden');
+  $('btnListRoll').classList.add('hidden');
+  $('dispList').classList.add('roll');
+  clearInterval(listTimer);
+  listTimer = setInterval(()=>{
+    const items = getList();
+    if(!items.length) return; // список очищают во время кручения — не рисуем «undefined»
+    $('dispList').textContent = items[randInt(0, items.length-1)];
+    soundTick();
+  }, 70);
+  clearTimeout(listAutoTm); // автостоп через 1,6–3 секунды (как у чисел)
+  listAutoTm = setTimeout(listFinish, 1600 + Math.random()*1400);
+});
+$('btnListStop').addEventListener('click', ()=>{ listFinish(); });
+$('btnListReset').addEventListener('click', ()=>{
+  used = []; S.used = []; save();
+  $('btnListReset').classList.add('hidden');
+  $('histList').innerHTML = '<div class="item"><span>История выпадений пуста</span></div>';
+  $('histList').dataset.clean = '0';
+  $('dispList').textContent = '?';
+  updateCounter();
+  toast('Список восстановлен — можно крутить снова 🎉');
+});
+$('btnListHistClear').addEventListener('click', ()=>{
+  $('histList').innerHTML = '<div class="item"><span>История выпадений пуста</span></div>';
+  $('histList').dataset.clean = '0';
+});
+let listSaveTm = null;
+let listPoolText = typeof S.listText === 'string' ? S.listText : null; // список, на котором собран пул
+$('listInput').addEventListener('input', ()=>{
+  updateCounter();
+  clearTimeout(listSaveTm);
+  listSaveTm = setTimeout(()=>{
+    const cur = $('listInput').value;
+    if(!repeatMode && used.length && cur !== listPoolText){ // список изменился — счётчик сбрасывается сам
+      used = []; S.used = []; save();
+      $('btnListReset').classList.add('hidden');
+      toast('Список изменился — счётчик сброшен');
+    }
+    listPoolText = cur;
+    S.listText = cur; save();
+    updateCounter();
+  }, 400);
+});
+
+/* =====================================================
+   4. ФОН: цвет / картинка / градиенты / случайный
+   ===================================================== */
+const GRADIENTS = [
+  ['Ночь','linear-gradient(135deg,#0f0c29,#302b63,#24243e)'],
+  ['Закат','linear-gradient(135deg,#ff512f,#dd2476)'],
+  ['Океан','linear-gradient(135deg,#2193b0,#6dd5ed)'],
+  ['Лайм','linear-gradient(135deg,#00b09b,#96c93d)'],
+  ['Тропики','linear-gradient(135deg,#f7971e,#ffd200)'],
+  ['Космос','linear-gradient(135deg,#41295a,#2f0743)'],
+  ['Клюква','linear-gradient(135deg,#b92b27,#1565c0)'],
+  ['Сакура','linear-gradient(135deg,#f5d0e2,#c06c84)']
+];
+function applyBg(value){
+  $('bgLayer').style.background = value;
+  document.body.style.background = 'transparent';
+}
+function applyRandomGradient(){
+  const g = GRADIENTS[randInt(0,GRADIENTS.length-1)][1];
+  applyBg(g);
+  document.querySelectorAll('#gradChips .chip').forEach(c=>c.classList.remove('active'));
+}
+GRADIENTS.forEach(([name,val])=>{
+  const b = document.createElement('button');
+  b.className = 'chip'; b.textContent = name; b.style.background = val;
+  b.addEventListener('click', ()=>{
+    applyBg(val);
+    document.querySelectorAll('#gradChips .chip').forEach(c=>c.classList.remove('active'));
+    b.classList.add('active');
+  });
+  $('gradChips').appendChild(b);
+});
+$('bgColor').addEventListener('input', e=>{ applyBg(e.target.value); });
+$('bgFile').addEventListener('change', e=>{
+  const f = e.target.files[0]; if(!f) return;
+  const rd = new FileReader();
+  rd.onload = ev => applyBg(`#000 url(${ev.target.result}) center/cover no-repeat`);
+  rd.readAsDataURL(f);
+});
+$('bgFileClear').addEventListener('click', ()=>{ $('bgFile').value=''; applyBg(GRADIENTS[0][1]); });
+$('swRandomBg').addEventListener('click', function(){
+  S.randomBg = !S.randomBg; save();
+  this.classList.toggle('on', S.randomBg);
+  if(S.randomBg) applyRandomGradient();
+});
+
+/* =====================================================
+   5. ТЕКСТ: шрифт / размер / цвет / тень
+   ===================================================== */
+function applyText(){
+  const shadow = `3px 3px 8px ${S.txtShadow}`;
+  ['dispNum','dispList'].forEach(id=>{
+    $(id).style.fontFamily = FONT_STACKS[S.font];
+    $(id).style.fontSize = S.fontSize + 'px';
+    $(id).style.color = S.txtColor;
+    $(id).style.textShadow = shadow;
+  });
+}
+$('fontSel').addEventListener('change', e=>{ S.font = e.target.selectedIndex; save(); applyText(); });
+$('fontSize').addEventListener('input', e=>{
+  S.fontSize = +e.target.value; $('fontSizeVal').textContent = S.fontSize; save(); applyText();
+});
+$('txtColor').addEventListener('input', e=>{ S.txtColor = e.target.value; save(); applyText(); });
+$('txtShadow').addEventListener('input', e=>{ S.txtShadow = e.target.value; save(); applyText(); });
+
+$('btnResetAll').addEventListener('click', ()=>{
+  S = { font:0, fontSize:72, txtColor:'#ffd54f', txtShadow:'#000000', sound:true, randomBg:false,
+        numRepeat:true, numUsed:[], listRepeat:true, used:[], listText:null };
+  save();
+  $('fontSel').selectedIndex = 0; $('fontSize').value = 72; $('fontSizeVal').textContent = 72;
+  $('txtColor').value = '#ffd54f'; $('txtShadow').value = '#000000';
+  $('btnSound').textContent = '🔊 Звук: вкл';
+  $('swRandomBg').classList.remove('on');
+  $('swNumRepeat').classList.add('on'); $('swNumRepeat').setAttribute('aria-checked','true');
+  $('swRepeat').classList.add('on'); $('swRepeat').setAttribute('aria-checked','true');
+  $('btnNumReset').classList.add('hidden'); $('btnListReset').classList.add('hidden');
+  numUsed = []; numFirstDone = false; S.numUsed = [];
+  numPoolFrom = numCurFrom; numPoolTo = numCurTo;
+  used = []; repeatMode = true; listPoolText = $('listInput').value;
+  $('dispNum').textContent = '?'; $('dispList').textContent = '?';
+  applyText(); applyBg(GRADIENTS[0][1]);
+  save(); updateNumCounter(); updateCounter();
+  toast('Настройки сброшены');
+});
+
+/* ---------- ГОРЯЧИЕ КЛАВИШИ ---------- */
+document.addEventListener('keydown', e=>{
+  if(e.key === 'F11'){ e.preventDefault(); $('btnFullscreen').click(); }
+  if((e.key === ' ' || e.code === 'Space') && (e.target === document.body || e.target === document.documentElement)){ // пробел = крутить, но только вне полей ввода
+    if(e.repeat) return;
+    e.preventDefault();
+    if($('pageNum').classList.contains('active') && !numRolling) $('btnNumRoll').click();
+    if($('pageList').classList.contains('active') && !listRolling) $('btnListRoll').click();
+  }
+  if(e.key === 'Escape'){
+    $('curtain').classList.remove('show');
+  }
+});
+
+/* ---------- ПРИМЕНЕНИЕ СОХРАНЁННЫХ НАСТРОЕК ---------- */
+$('fontSel').selectedIndex = S.font || 0;
+$('fontSize').value = S.fontSize; $('fontSizeVal').textContent = S.fontSize;
+$('txtColor').value = S.txtColor; $('txtShadow').value = S.txtShadow;
+if(!S.sound) $('btnSound').textContent = '🔇 Звук: выкл';
+if(S.randomBg) $('swRandomBg').classList.add('on');
+applyText();
+applyBg(GRADIENTS[0][1]);
+if(S.randomBg) applyRandomGradient();
+if(typeof S.listText === 'string') $('listInput').value = S.listText;
+$('swRepeat').classList.toggle('on', repeatMode);
+$('swRepeat').setAttribute('aria-checked', repeatMode);
+numCurFrom = parseInt($('numFrom').value,10) || 1;
+numCurTo = parseInt($('numTo').value,10) || 100;
+numPoolFrom = numCurFrom; numPoolTo = numCurTo;
+listPoolText = $('listInput').value;
+$('swNumRepeat').classList.toggle('on', !!S.numRepeat);
+$('swNumRepeat').setAttribute('aria-checked', !!S.numRepeat);
+updateCounter();
+updateNumCounter();
+if(!S.numRepeat && numUsed.length) $('btnNumReset').classList.remove('hidden');
+if(!repeatMode && used.length) $('btnListReset').classList.remove('hidden');
+
+/* =====================================================
+   6. PWA: регистрация сервис-воркера
+   Работает только при https или localhost (так требует браузер);
+   при открытии файла с диска просто тихо пропускается.
+   ===================================================== */
+if('serviceWorker' in navigator){
+  const okProto = location.protocol === 'https:' ||
+    location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+  if(okProto) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
